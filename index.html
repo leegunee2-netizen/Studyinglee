@@ -1,5 +1,488 @@
 <!DOCTYPE html>
 <html lang="ko">
+  <!-- === 공부 던전 v14: 통합 레트로/가독성/챗봇/퀴즈/타이머/백업 애드온 === -->
+<style id="sd-unified-style">
+  @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;600;700&display=swap');
+
+  :root {
+    --sd-font: 'Noto Sans KR', 'Gowun Dodum', sans-serif;
+    --sd-scale: 1.08;
+    --retro-bg: #16121e;
+    --retro-panel: #221b2d;
+    --retro-ink: #f6ebd2;
+    --retro-muted: #c2b294;
+    --retro-amber: #ffbe3b;
+    --retro-mint: #5ce1c6;
+    --retro-border: #e8d5a7;
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9990;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  }
+
+  html {
+    font-size: calc(17px * var(--sd-scale)) !important;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body, button, input, textarea, select {
+    font-family: var(--sd-font) !important;
+  }
+
+  body {
+    line-height: 1.68 !important;
+    max-width: 980px;
+    margin: 0 auto !important;
+    padding: 16px 16px 96px !important;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255, 190, 59, 0.12), transparent 40%),
+      radial-gradient(circle at 85% 20%, rgba(92, 225, 198, 0.1), transparent 42%),
+      var(--retro-bg) !important;
+    color: var(--retro-ink) !important;
+  }
+
+  h1, h2, h3, #sd-drawer-head, .sd-fp-head {
+    color: var(--retro-amber) !important;
+    text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+    line-height: 1.35 !important;
+  }
+
+  section, .card, .panel, #sd-drawer, #sd-focus-panel {
+    background: var(--retro-panel) !important;
+    color: var(--retro-ink) !important;
+    border: 2px solid var(--retro-border) !important;
+    border-radius: 6px !important;
+    box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.65) !important;
+  }
+
+  input, textarea, select, #sd-drawer-foot input, #sd-quiz-source {
+    font-size: 1rem !important;
+    min-height: 48px !important;
+    padding: 12px 14px !important;
+    border-radius: 4px !important;
+    box-sizing: border-box !important;
+    background: #120e18 !important;
+    color: var(--retro-ink) !important;
+    border: 2px solid var(--retro-muted) !important;
+    box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.6) !important;
+  }
+
+  textarea { min-height: 110px !important; }
+
+  input:focus, textarea:focus, select:focus {
+    outline: none !important;
+    border-color: var(--retro-mint) !important;
+    box-shadow: 0 0 0 3px rgba(92, 225, 198, 0.35) !important;
+  }
+
+  button, [role="button"], .btn, .sd-quiz-opt {
+    min-height: 44px !important;
+    padding: 10px 14px !important;
+    font-size: 0.95rem !important;
+    background: #2f243d !important;
+    color: var(--retro-ink) !important;
+    border: 2px solid var(--retro-border) !important;
+    border-radius: 4px !important;
+    box-shadow: 3px 3px 0 #0b0810 !important;
+    cursor: pointer;
+  }
+
+  button:active, [role="button"]:active, .sd-quiz-opt:active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: 1px 1px 0 #0b0810 !important;
+  }
+
+  #sd-quick-bar {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 9999;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 94vw;
+    padding: 8px;
+    background: #1b1524 !important;
+    border: 2px solid var(--retro-amber) !important;
+    border-radius: 6px !important;
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75) !important;
+  }
+
+  #sd-quick-bar button {
+    min-height: 38px !important;
+    padding: 6px 10px !important;
+    font-size: 0.85rem !important;
+    color: var(--retro-amber) !important;
+    border-color: var(--retro-amber) !important;
+  }
+
+  #sd-drawer, #sd-focus-panel {
+    position: fixed;
+    bottom: 74px;
+    width: min(420px, calc(100vw - 28px));
+    max-height: 72vh;
+    z-index: 10000;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    overflow: hidden;
+  }
+
+  #sd-drawer { right: 14px; }
+  #sd-focus-panel { left: 14px; width: min(380px, calc(100vw - 28px)); }
+  #sd-drawer.open, #sd-focus-panel.open { display: flex; }
+
+  #sd-drawer-head, .sd-fp-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  #sd-drawer-body, .sd-fp-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  #sd-drawer-foot, .sd-fp-row, .sd-fp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sd-fp-tabs button, .sd-fp-row button { flex: 1; min-width: 70px; }
+
+  .sd-msg, .sd-fp-item { padding: 10px 12px; border-radius: 6px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .sd-msg.user { background: #3a2454 !important; border: 1px solid var(--retro-mint) !important; align-self: flex-end; max-width: 88%; }
+  .sd-msg.bot, .sd-fp-item { background: #191322 !important; border: 1px solid rgba(232, 213, 167, 0.45) !important; }
+  .sd-quiz-opt { display: block; width: 100%; text-align: left; margin-top: 6px; }
+  .sd-timer-readout { text-align: center; font-size: 2.1rem; font-weight: 700; padding: 12px; background: rgba(0, 0, 0, 0.35); border-radius: 6px; }
+</style>
+
+<script id="sd-unified-script">
+  (() => {
+    const SCALE_KEY = 'sd_font_scale_v1';
+    const QUIZ_BANK_KEY = 'sd_quiz_notes_v1';
+    const QUIZ_IMG_KEY = 'sd_quiz_photo_v1';
+    const REVIEW_KEY = 'sd_review_queue_v1';
+    const SKIP_KEYS = new Set([SCALE_KEY, QUIZ_BANK_KEY, QUIZ_IMG_KEY, REVIEW_KEY]);
+
+    let dirty = false;
+    let remainingSec = 25 * 60;
+    let timerId = null;
+
+    const cleanText = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+    const esc = (s) => String(s ?? '').replace(/</g, '&lt;');
+
+    const savedScale = parseFloat(localStorage.getItem(SCALE_KEY));
+    if (!Number.isNaN(savedScale) && savedScale >= 0.9 && savedScale <= 1.4) {
+      document.documentElement.style.setProperty('--sd-scale', String(savedScale));
+    }
+
+    const setScale = (delta) => {
+      const cur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sd-scale')) || 1.08;
+      const next = Math.min(1.35, Math.max(0.95, Number((cur + delta).toFixed(2))));
+      document.documentElement.style.setProperty('--sd-scale', String(next));
+      localStorage.setItem(SCALE_KEY, String(next));
+    };
+
+    const collectFromValue = (val, bucket, keyHint = '') => {
+      if (bucket.length >= 120 || !val) return;
+      if (typeof val === 'string') {
+        const t = cleanText(val);
+        if (t.length >= 4 && t.length <= 160 && !/^https?:\/\//.test(t) && !t.startsWith('data:image/')) {
+          bucket.push(keyHint ? `[${keyHint}] ${t}` : t);
+        }
+        return;
+      }
+      if (Array.isArray(val)) {
+        val.slice(0, 40).forEach((item) => collectFromValue(item, bucket, keyHint));
+        return;
+      }
+      if (typeof val === 'object') {
+        const subject = cleanText(val.subject || val.course || val.category || val.topic || val.title || keyHint);
+        for (const [k, v] of Object.entries(val).slice(0, 25)) {
+          if (/id|date|time|color|icon|timestamp|created|updated|version/i.test(k)) continue;
+          if (typeof v === 'string' || typeof v === 'number') {
+            const tv = cleanText(v);
+            if (tv.length >= 2 && tv.length <= 140 && !tv.startsWith('data:image/')) {
+              bucket.push(subject ? `${subject}: ${tv}` : `${k}: ${tv}`);
+            }
+          } else {
+            collectFromValue(v, bucket, subject || k);
+          }
+        }
+      }
+    };
+
+    const readLocalStorageRecords = () => {
+      const bucket = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key || SKIP_KEYS.has(key)) continue;
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+          try { collectFromValue(JSON.parse(raw), bucket, key); }
+          catch { collectFromValue(raw, bucket, key); }
+        }
+      } catch {}
+      return bucket;
+    };
+
+    const readIndexedDbRecords = async () => {
+      const bucket = [];
+      if (!('indexedDB' in window) || typeof indexedDB.databases !== 'function') return bucket;
+      try {
+        const dbs = await indexedDB.databases();
+        for (const dbInfo of dbs.slice(0, 5)) {
+          if (!dbInfo?.name) continue;
+          await new Promise((resolve) => {
+            const req = indexedDB.open(dbInfo.name);
+            req.onerror = () => resolve();
+            req.onsuccess = () => {
+              const db = req.result;
+              const names = [...db.objectStoreNames];
+              if (!names.length) { db.close(); return resolve(); }
+              try {
+                const tx = db.transaction(names, 'readonly');
+                names.forEach((n) => {
+                  const r = tx.objectStore(n).getAll();
+                  r.onsuccess = () => collectFromValue(r.result, bucket, n);
+                });
+                tx.oncomplete = tx.onerror = () => { db.close(); resolve(); };
+              } catch { db.close(); resolve(); }
+            };
+          });
+        }
+      } catch {}
+      return bucket;
+    };
+
+    const loadSubjectRecordsText = async () => {
+      const merged = [...new Set([...readLocalStorageRecords(), ...(await readIndexedDbRecords())])].slice(0, 50);
+      return merged.join('\n');
+    };
+
+    const compressImageToDataUrl = (file, maxSide = 900, quality = 0.72) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+    const buildLocalQuiz = (customText) => {
+      const pool = (customText || '').split(/[\n.!?]+/).map(cleanText).filter((s) => s.length >= 6);
+      if (pool.length < 2) {
+        return {
+          q: '아직 퀴즈로 만들 기록이 부족해요. 기록을 남긴 뒤 [기록 불러오기]를 눌러 보세요.',
+          options: ['기록 추가 후 재시도', '브라우저 초기화', '주소 변경'],
+          answer: 0,
+          explain: '2개 이상의 학습 항목이 필요합니다.'
+        };
+      }
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      const distractors = pool.filter((x) => x !== target).slice(0, 2);
+      while (distractors.length < 2) distractors.push('다른 과목 기록');
+      const options = [target, ...distractors]
+        .map((text, idx) => ({ text, isAnswer: idx === 0 }))
+        .sort(() => Math.random() - 0.5);
+      return {
+        q: '저장된 학습 기록 중 실제 복습 대상으로 묶인 항목은?',
+        options: options.map((o) => o.text),
+        answer: options.findIndex((o) => o.isAnswer),
+        explain: `원문: ${target}`
+      };
+    };
+
+    const loadReview = () => {
+      try { return JSON.parse(localStorage.getItem(REVIEW_KEY) || '[]'); }
+      catch { return []; }
+    };
+    const saveReview = (list) => localStorage.setItem(REVIEW_KEY, JSON.stringify(list.slice(0, 50)));
+
+    const beep = () => {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.value = 0.12;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 350);
+      } catch {}
+    };
+
+    const ensureDrawer = () => {
+      let d = document.getElementById('sd-drawer');
+      if (d) return d;
+      d = document.createElement('div');
+      d.id = 'sd-drawer';
+      d.innerHTML = `<div id="sd-drawer-head"><span id="sd-drawer-title"></span><button type="button" id="sd-drawer-close">닫기</button></div><div id="sd-drawer-body"></div><div id="sd-drawer-foot"></div>`;
+      document.body.appendChild(d);
+      d.querySelector('#sd-drawer-close').onclick = () => d.classList.remove('open');
+      return d;
+    };
+
+    const ensurePanel = () => {
+      let p = document.getElementById('sd-focus-panel');
+      if (p) return p;
+      p = document.createElement('div');
+      p.id = 'sd-focus-panel';
+      p.innerHTML = `<div class="sd-fp-head"><span>집중 · 복습 · 백업</span><button type="button" id="sd-fp-close">닫기</button></div><div class="sd-fp-tabs"><button type="button" data-tab="timer">타이머</button><button type="button" data-tab="review">복습큐</button><button type="button" data-tab="backup">백업</button></div><div id="sd-fp-body"></div>`;
+      document.body.appendChild(p);
+      p.querySelector('#sd-fp-close').onclick = () => p.classList.remove('open');
+      p.querySelectorAll('.sd-fp-tabs button').forEach((b) => { b.onclick = () => renderTab(b.dataset.tab); });
+      return p;
+    };
+
+    const openChat = () => {
+      const d = ensureDrawer();
+      d.querySelector('#sd-drawer-title').textContent = '공부 던전 챗봇';
+      const body = d.querySelector('#sd-drawer-body');
+      const foot = d.querySelector('#sd-drawer-foot');
+      if (!body.dataset.init) {
+        body.innerHTML = '<div class="sd-msg bot">"요약"이라고 입력하면 저장된 기록을 참고합니다.</div>';
+        body.dataset.init = '1';
+      }
+      foot.innerHTML = `<input id="sd-chat-input" type="text" placeholder="질문 또는 요약..." /><button type="button" id="sd-chat-send">전송</button>`;
+      const send = () => {
+        const input = foot.querySelector('#sd-chat-input');
+        const q = cleanText(input.value);
+        if (!q) return;
+        body.insertAdjacentHTML('beforeend', `<div class="sd-msg user">${esc(q)}</div>`);
+        const sample = readLocalStorageRecords().slice(0, 6).join(' / ');
+        const reply = /요약|정리|과목/.test(q)
+          ? (sample ? `기록 요약:\n${sample}` : '불러올 과목 기록이 아직 없어요.')
+          : `"${q}" 복습은 [AI퀴즈] → [기록 불러오기]로 바로 출제할 수 있어요.`;
+        body.insertAdjacentHTML('beforeend', `<div class="sd-msg bot">${esc(reply)}</div>`);
+        input.value = '';
+        body.scrollTop = body.scrollHeight;
+      };
+      foot.querySelector('#sd-chat-send').onclick = send;
+      foot.querySelector('#sd-chat-input').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+      d.classList.add('open');
+    };
+
+    const openQuiz = async () => {
+      const d = ensureDrawer();
+      d.querySelector('#sd-drawer-title').textContent = 'AI 퀴즈 (기록 연동 + 사진)';
+      const body = d.querySelector('#sd-drawer-body');
+      const foot = d.querySelector('#sd-drawer-foot');
+      const savedNotes = localStorage.getItem(QUIZ_BANK_KEY) || '';
+      const savedPhoto = localStorage.getItem(QUIZ_IMG_KEY) || '';
+
+      body.innerHTML = `
+        <textarea id="sd-quiz-source" rows="3" placeholder="과목 기록이 자동으로 채워집니다.">${esc(savedNotes)}</textarea>
+        <div class="sd-fp-row">
+          <button type="button" id="sd-quiz-photo-btn">사진 첨부</button>
+          <button type="button" id="sd-quiz-photo-clear">사진 삭제</button>
+          <input type="file" id="sd-quiz-photo-file" accept="image/*" capture="environment" style="display:none;" />
+        </div>
+        <div id="sd-quiz-photo-wrap" style="${savedPhoto ? '' : 'display:none;'}">
+          <img id="sd-quiz-photo-preview" src="${savedPhoto}" alt="첨부 사진" style="width:100%;max-height:200px;object-fit:contain;border-radius:6px;" />
+        </div>
+        <div id="sd-quiz-status" style="font-size:0.82rem;opacity:.85;">기록 확인 중...</div>
+        <div id="sd-quiz-card"></div>
+      `;
+      foot.innerHTML = `<button type="button" id="sd-quiz-reload">기록 불러오기</button><button type="button" id="sd-quiz-gen">새 문제 만들기</button>`;
+
+      const srcEl = body.querySelector('#sd-quiz-source');
+      const statusEl = body.querySelector('#sd-quiz-status');
+      const fileInput = body.querySelector('#sd-quiz-photo-file');
+      const photoWrap = body.querySelector('#sd-quiz-photo-wrap');
+      const photoPreview = body.querySelector('#sd-quiz-photo-preview');
+
+      body.querySelector('#sd-quiz-photo-btn').onclick = () => fileInput.click();
+      body.querySelector('#sd-quiz-photo-clear').onclick = () => {
+        localStorage.removeItem(QUIZ_IMG_KEY);
+        photoPreview.src = '';
+        photoWrap.style.display = 'none';
+      };
+      fileInput.onchange = async () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        const dataUrl = await compressImageToDataUrl(file);
+        try { localStorage.setItem(QUIZ_IMG_KEY, dataUrl); } catch {}
+        photoPreview.src = dataUrl;
+        photoWrap.style.display = '';
+      };
+
+      const renderQ = () => {
+        localStorage.setItem(QUIZ_BANK_KEY, srcEl.value.trim());
+        const item = buildLocalQuiz(srcEl.value.trim());
+        const card = body.querySelector('#sd-quiz-card');
+        card.innerHTML = `<div class="sd-msg bot"><strong>Q.</strong> ${esc(item.q)}</div>`;
+        item.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sd-quiz-opt';
+          btn.textContent = `${idx + 1}. ${opt}`;
+          btn.onclick = () => {
+            const ok = idx === item.answer;
+            const msg = `${ok ? '정답입니다!' : '오답입니다.'} ${item.explain}`;
+            card.insertAdjacentHTML('beforeend', `<div class="sd-msg bot">${esc(msg)}</div>`);
+            if (!ok) {
+              const list = loadReview();
+              list.unshift({ text: `${item.q} / ${msg}`, at: new Date().toLocaleString('ko-KR') });
+              saveReview(list);
+            }
+          };
+          card.appendChild(btn);
+        });
+      };
+
+      const sync = async (overwrite = true) => {
+        const autoText = await loadSubjectRecordsText();
+        if (autoText && (overwrite || !srcEl.value.trim())) {
+          srcEl.value = autoText;
+          localStorage.setItem(QUIZ_BANK_KEY, autoText);
+          statusEl.textContent = '저장된 과목 기록을 불러왔습니다.';
+        } else {
+          statusEl.textContent = '현재 메모 기준으로 출제합니다.';
+        }
+        renderQ();
+      };
+
+      foot.querySelector('#sd-quiz-reload').onclick = () => sync(true);
+      foot.querySelector('#sd-quiz-gen').onclick = renderQ;
+      d.classList.add('open');
+      await sync(!savedNotes.trim());
+    };
+
+    const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const renderTab = (tab) => {
+      const p = ensurePanel();
+      const body = p.querySelector('#sd-fp-body');
+      p.dataset.activeTab = tab;
+      p.classList.add('open');
+
+      if (tab === 'timer') {
+        body.innerHTML = `<div class="sd-timer-readout" id="sd-timer-view">${fmt(remainingSec)}</div><div class="sd-fp-row"><button type="button" id="t25">25분</button><button type="button" id="t50">50분</button><button type="button" id="t5">5분</button></div><div class="sd-fp-row"><button type="button" id="ttog">${timerId ? '일시정지' : '시작'}</button><button type="button" id="treset">초기화</button></div>`;
+        const setM = (m) => { clearInterval(timerId); timerId = null; remainingSec = m * 60; renderTab('timer'); };
+        body.querySelector('#t25').onclick = () => setM(25);
+        body.querySelector('#t50').onclick = () => setM(50);
+        body.querySelector('#t5').onclick = () => setM(5);
+        body.querySelector('#treset').onclick = () => setM(25);
+        body.querySelector('#ttog').onclick = () => {
+          if (timerId) { clearInterval(timerId); timerId = null; return renderTab('timer'); }
+          timerId = setInterval(() => {
+            remainingSec -= 1;
+            const v = document.getElementById('sd-timer-view');
+            if (v) v.textContent = fmt(Math.max(0, remainingSec));
+            if (remainingSec <= 0) { clearInterval(timerId); timerId = null; b
 <head>
   <!-- === 가독성 & 집중 입력 패치 === -->
 <style id="readability-focus-patch">
